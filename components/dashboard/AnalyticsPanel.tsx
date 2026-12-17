@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { BarChart2, ChevronLeft, ChevronRight, Link2, X, Lock, Search, Cpu, Globe2, Check, Loader2, RefreshCw, AlertTriangle, ExternalLink, TrendingUp, Code2 } from "lucide-react";
+import { BarChart2, ChevronLeft, ChevronRight, Link2, X, Lock, Search, Cpu, Globe2, Check, Loader2, RefreshCw, AlertTriangle, ExternalLink, TrendingUp, Code2, Store } from "lucide-react";
 import CollapsedRail, { RailButton } from "./CollapsedRail";
 import { useToast } from "./Toast";
 import ScoreCircle from "./ScoreCircle";
@@ -10,6 +10,7 @@ import { SegmentedTabs, SegmentedToggle } from "@/components/ui/SegmentedTabs";
 import { NoticeActionCard, TintedNotice } from "@/components/ui/TintedNotice";
 import { CHIP_DOT, VITAL_TEXT, vitalTone } from "@/components/ui/premium";
 import FindingsWorkspace from "./FindingsWorkspace";
+import BusinessTab from "./business/BusinessTab";
 import FixFirstStrip from "./FixFirstStrip";
 import { useFixFirstDismissed } from "./useFixFirstDismissed";
 import { suggestionSignature } from "@/lib/domain/overview/fixFirstDismiss";
@@ -44,7 +45,7 @@ import GoogleConnectRows from "@/components/dashboard/search/GoogleConnectRows";
 import { buildTrafficView } from "@/lib/domain/analytics/trafficView";
 import { RECONNECT_TEXT } from "@/lib/domain/integrations/googleHealthView";
 
-const TABS = ["SEO", "Links", "Technical", "GEO", "Traffic", "Findings"] as const;
+const TABS = ["Business", "SEO", "Links", "Technical", "GEO", "Traffic", "Findings"] as const;
 type Tab = (typeof TABS)[number];
 
 type TrafficByDate = { date: string; clicks: number; impressions: number; ctr: number; position: number };
@@ -534,6 +535,7 @@ export default function AnalyticsPanel({ open, onToggle }: { open: boolean; onTo
   if (!open) {
     return (
       <CollapsedRail onExpand={onToggle}>
+        <RailButton icon={<Store size={15} />} label="Business" active={tab === "Business"} onClick={() => { chooseTab("Business"); onToggle(); }} />
         <RailButton icon={<Search size={15} />} label="SEO" active={tab === "SEO"} onClick={() => { chooseTab("SEO"); onToggle(); }} />
         <RailButton icon={<Link2 size={15} />} label="Links" active={tab === "Links"} onClick={() => { chooseTab("Links"); onToggle(); }} />
         <RailButton icon={<Cpu size={15} />} label="Technical" active={tab === "Technical"} onClick={() => { chooseTab("Technical"); onToggle(); }} />
@@ -609,7 +611,9 @@ export default function AnalyticsPanel({ open, onToggle }: { open: boolean; onTo
       </div>
 
       <div id="analytics-tabpanel" role="tabpanel" tabIndex={0} aria-labelledby={`analytics-tab-${tab}`} className="okara-scroll flex-1 overflow-y-auto p-4">
-        {tab === "Findings" ? (
+        {tab === "Business" ? (
+          <BusinessTab projectId={project?.id} />
+        ) : tab === "Findings" ? (
           <FindingsWorkspace onRunAudit={handleRunAudit} auditRunning={loading || setupRunning} openRequest={openFinding} />
         ) : tab === "Traffic" ? (
           <Section
