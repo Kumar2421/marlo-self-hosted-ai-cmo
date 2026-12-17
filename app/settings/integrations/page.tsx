@@ -3,6 +3,7 @@ import WordPressCard from "@/components/settings/WordPressCard";
 import WebflowCard from "@/components/settings/WebflowCard";
 import GoogleAnalyticsCard from "@/components/settings/GoogleAnalyticsCard";
 import GmailCard from "@/components/settings/GmailCard";
+import GoogleBusinessSection from "@/components/settings/GoogleBusinessSection";
 import { SettingsPageHeader, SettingsSection } from "@/components/settings/ui";
 import { FEATURES } from "@/lib/features";
 
@@ -41,6 +42,7 @@ export default function IntegrationsPage() {
         className="mb-0"
       >
         <GoogleAnalyticsCard />
+        {FEATURES.PLATFORM_MODE && <GoogleBusinessSection />}
       </SettingsSection>
     </div>
   );

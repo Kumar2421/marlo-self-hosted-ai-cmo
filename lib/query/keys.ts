@@ -35,6 +35,7 @@ export const qk = {
   googleConnection: (projectId: string | undefined) => [...scope(projectId), "google-connection"] as const,
   googleResources: (projectId: string | undefined) => [...scope(projectId), "google-resources"] as const,
   business: (projectId: string | undefined, range: number) => [...scope(projectId), "business", range] as const,
+  gbpConnection: (projectId: string | undefined) => [...scope(projectId), "gbp-connection"] as const,
   searchHistory: (projectId: string | undefined) => [...scope(projectId), "search-history"] as const,
   findings: (projectId: string | undefined) => [...scope(projectId), "findings"] as const,
   findingRecommendations: (projectId: string | undefined, findingId: string) =>

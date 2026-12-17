@@ -148,7 +148,12 @@ export default function BusinessView({
         </div>
       )}
       {needsManual && (
-        <div className="mb-4">
+        <div className="mb-4 space-y-2">
+          {summary.state === "not_connected" && (
+            <a href="/api/auth/google-business/connect?return=dashboard" className={`${TOUCH_BUTTON} flex items-center justify-center`}>
+              Connect Google Business Profile
+            </a>
+          )}
           <button type="button" onClick={onEnterManual} className={TOUCH_BUTTON}>
             Enter numbers by hand
           </button>

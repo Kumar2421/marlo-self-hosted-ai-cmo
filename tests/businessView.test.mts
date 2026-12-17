@@ -234,12 +234,12 @@ test("stateNotice: every state", () => {
   assert.deepEqual(stateNotice("not_connected", null), {
     tone: "info",
     title: "Connect your Google Business Profile",
-    body: "Google connection is coming next. Until then, enter the numbers from your Performance tab by hand.",
+    body: "Connect it to see real numbers from Google, or enter the numbers from your Performance tab by hand.",
   });
   assert.deepEqual(stateNotice("pending_approval", null), {
     tone: "warning",
     title: "Waiting for Google approval",
-    body: "Google has not approved access yet. You can enter your Performance numbers by hand.",
+    body: "Google has not approved API access for this project yet. Your numbers appear here once it does. Meanwhile you can enter your Performance numbers by hand.",
   });
   assert.deepEqual(stateNotice("collecting", null), {
     tone: "info",
