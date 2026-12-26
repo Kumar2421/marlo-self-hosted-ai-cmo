@@ -24,6 +24,7 @@ const fakePorts: McpToolPorts = {
   listProjects: async () => [{ id: MINE, name: "Mine", url: "https://mine.test" }],
   ownsProject: async (u, p) => u === USER && p === MINE,
   chatPortsFor: () => chat,
+  runAudit: async () => ({ ok: true, text: "ran" }),
 };
 
 async function connect(p: McpPrincipal = principal) {
@@ -42,12 +43,14 @@ test("every tool the server can register has a required level", () => {
   }
 });
 
-test("tools/list returns exactly the 10 read tools with read-only annotations", async () => {
+test("tools/list for a read connection returns exactly the 10 read tools and not run_seo_audit", async () => {
   const { client, close } = await connect();
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), MCP_TOOLS.map((t) => t.name).sort());
+    const readTools = MCP_TOOLS.filter((t) => requiredLevel(t.name) === "read").map((t) => t.name).sort();
+    assert.deepEqual(tools.map((t) => t.name).sort(), readTools);
     assert.equal(tools.length, 10);
+    assert.equal(tools.some((t) => t.name === "run_seo_audit"), false);
     for (const t of tools) {
       assert.equal(t.annotations?.readOnlyHint, true, t.name);
       assert.equal(t.annotations?.destructiveHint, false, t.name);
@@ -57,6 +60,22 @@ test("tools/list returns exactly the 10 read tools with read-only annotations", 
     assert.ok(summary?.inputSchema.required?.includes("project_id"));
     const projects = tools.find((t) => t.name === "list_projects");
     assert.equal(projects?.inputSchema.required, undefined);
+  } finally {
+    await close();
+  }
+});
+
+test("tools/list for a write connection adds run_seo_audit with honest annotations", async () => {
+  const { client, close } = await connect({ ...principal, level: "write" });
+  try {
+    const { tools } = await client.listTools();
+    assert.equal(tools.length, 11);
+    const audit = tools.find((t) => t.name === "run_seo_audit");
+    assert.ok(audit);
+    assert.equal(audit.annotations?.readOnlyHint, false);
+    assert.equal(audit.annotations?.openWorldHint, true);
+    assert.ok(audit.inputSchema.required?.includes("project_id"));
+    assert.equal(Object.keys(audit.inputSchema.properties ?? {}).length, 1);
   } finally {
     await close();
   }

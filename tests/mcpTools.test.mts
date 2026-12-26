@@ -21,8 +21,9 @@ function chatStub(calls: string[] = []): ChatPorts {
   };
 }
 
-function ports(over: Partial<McpToolPorts> = {}, seen: { chat?: Array<[string, string]>; list?: string[] } = {}): McpToolPorts {
+function ports(over: Partial<McpToolPorts> = {}, seen: { chat?: Array<[string, string]>; list?: string[]; audit?: Array<[string, string]> } = {}): McpToolPorts {
   return {
+    runAudit: over.runAudit ?? (async (userId, projectId) => { seen.audit?.push([userId, projectId]); return { ok: true, text: "ran" }; }),
     listProjects: over.listProjects ?? (async (userId) => { seen.list?.push(userId); return [{ id: MINE, name: "Mine", url: "https://mine.test" }]; }),
     ownsProject: over.ownsProject ?? (async (userId, projectId) => userId === USER && projectId === MINE),
     chatPortsFor: over.chatPortsFor ?? ((userId, projectId) => { seen.chat?.push([userId, projectId]); return chatStub(); }),
@@ -118,4 +119,35 @@ test("a thrown error never leaks its message", async () => {
 test("a thrown error from listProjects is also generic", async () => {
   const r = await runMcpTool(principal, ports({ listProjects: async () => { throw new Error("relation projects leaked"); } }), "list_projects", {});
   assert.deepEqual(r, { ok: false, text: MCP_MESSAGES.failed });
+});
+
+const WRITER: McpPrincipal = { userId: USER, clientId: "client-a", level: "write" };
+
+test("a read-level connection cannot run an audit; refused before the port is touched", async () => {
+  const seen = { audit: [] as Array<[string, string]> };
+  const r = await runMcpTool(principal, ports({}, seen), "run_seo_audit", { project_id: MINE });
+  assert.deepEqual(r, { ok: false, text: MCP_MESSAGES.level });
+  assert.deepEqual(seen.audit, []);
+});
+
+test("a write-level connection runs an audit for an owned project with the principal's user id", async () => {
+  const seen = { audit: [] as Array<[string, string]> };
+  const r = await runMcpTool(WRITER, ports({}, seen), "run_seo_audit", { project_id: MINE });
+  assert.deepEqual(r, { ok: true, text: "ran" });
+  assert.deepEqual(seen.audit, [[USER, MINE]]);
+});
+
+test("run_seo_audit never takes a user or project id from the arguments", async () => {
+  const seen = { audit: [] as Array<[string, string]> };
+  await runMcpTool(WRITER, ports({}, seen), "run_seo_audit", { project_id: MINE, userId: OTHER_USER, url: "https://evil.test" });
+  assert.deepEqual(seen.audit, [[USER, MINE]]);
+});
+
+test("run_seo_audit on a foreign or missing project says Project not found and never runs", async () => {
+  const seen = { audit: [] as Array<[string, string]> };
+  const foreign = await runMcpTool(WRITER, ports({}, seen), "run_seo_audit", { project_id: FOREIGN });
+  const missing = await runMcpTool(WRITER, ports({ ownsProject: async () => false }, seen), "run_seo_audit", { project_id: "55555555-5555-4555-8555-555555555555" });
+  assert.deepEqual(foreign, { ok: false, text: MCP_MESSAGES.notFound });
+  assert.deepEqual(missing, foreign);
+  assert.deepEqual(seen.audit, []);
 });
