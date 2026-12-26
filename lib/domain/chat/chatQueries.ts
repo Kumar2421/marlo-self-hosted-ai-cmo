@@ -60,6 +60,28 @@ export function auditFromRow(row: { payload: unknown; created_at: string; url?: 
   };
 }
 
+/** One stored GEO run (a prompt asked to one engine). Both stores map into this. */
+export type GeoRunLite = { prompt: string; run_at: string; mentioned: boolean | number | null; cited: boolean | number | null };
+
+/**
+ * The latest GEO status from run history: the newest run of each prompt. Runs are the table the dashboard and the
+ * daily job write; the older single-row geo_checks is only a fallback for projects that never ran the new check.
+ */
+export function geoFromRuns(runs: GeoRunLite[]): GeoStatus {
+  const newest = new Map<string, GeoRunLite>();
+  for (const r of runs) {
+    if (!r || typeof r.prompt !== "string" || typeof r.run_at !== "string") continue;
+    const cur = newest.get(r.prompt);
+    if (!cur || r.run_at > cur.run_at) newest.set(r.prompt, r);
+  }
+  if (newest.size === 0) return null;
+  const rows = [...newest.values()].sort((a, b) => b.run_at.localeCompare(a.run_at));
+  return {
+    checkedAt: rows[0].run_at,
+    rows: rows.map((r) => ({ query: r.prompt, found: !!r.cited, mentioned: !!r.mentioned })),
+  };
+}
+
 /** `payload` is a JSON string (SQLite) or already-parsed JSON (Postgres). */
 export function geoFromRow(row: { payload: unknown; checked_at: string } | null): GeoStatus {
   if (!row) return null;

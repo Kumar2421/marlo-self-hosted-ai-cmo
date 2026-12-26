@@ -8,7 +8,8 @@ import { summaryTotals } from "../search/summaryTotals.ts";
 import { weekChanges } from "../search/weekChanges.ts";
 import { rankFindingsForChat } from "./rankedFindings.ts";
 import { isFindingId, validateArgs, type ArgSchema } from "./toolSchema.ts";
-import { wrapResult } from "./untrusted.ts";
+import { freshness, STALE_AFTER_DAYS } from "./freshness.ts";
+import { wrapResult, wrapUntrusted } from "./untrusted.ts";
 
 /**
  * Read-only tools the chat model can call to fetch facts about the ACTIVE
@@ -36,7 +37,7 @@ export type LeadSummary = {
 
 export type GeoStatus = {
   checkedAt: string;
-  rows: Array<{ query: string; found: boolean; matchedUrl?: string }>;
+  rows: Array<{ query: string; found: boolean; matchedUrl?: string; /** The answer named the brand (set by run history; the older check has no such field). */ mentioned?: boolean }>;
 } | null;
 
 /** Latest stored SEO audit of the project's site, boiled down for the model. */
@@ -52,8 +53,15 @@ export type AuditSummary = {
   scores: { performance: number; accessibility: number; bestPractices: number; seo: number } | null;
 } | null;
 
+/** The newest stored search snapshot. propertyMismatch is set when it was captured for a site other than the project's. */
+export type SearchSnapshotResult = {
+  snapshotDate: string;
+  payload: SearchSnapshotPayload;
+  propertyMismatch?: { property: string; site: string };
+} | null;
+
 export type ChatPorts = {
-  getSearchSnapshot(): Promise<{ snapshotDate: string; payload: SearchSnapshotPayload } | null>;
+  getSearchSnapshot(): Promise<SearchSnapshotResult>;
   listFindings(): Promise<Finding[]>;
   getFinding(id: string): Promise<Finding | null>;
   /** Recommendations are derived (pure) from a finding. */
@@ -216,6 +224,18 @@ function outcomeRow(a: ActionWithOutcomeLite) {
 
 const noData = (what: string, hint: string): ToolResult => ({ ok: true, content: JSON.stringify({ available: false, what, note: hint }) });
 
+const wrongSite = (what: string, m: { property: string; site: string }): ToolResult =>
+  noData(what, `The Search Console data stored for this project is for ${wrapUntrusted(m.property)}, not this project's site ${wrapUntrusted(m.site)}, so it is not shown. Tell the user to pick the right Search Console property in Marlo Settings > Integrations.`);
+
+/** Age of a dataset plus, when it is old, a note telling the assistant not to present it as current. */
+function aged(iso: string, now: Date, staleAfterDays: number, what: string, why: string) {
+  const f = freshness(iso, now, staleAfterDays);
+  return f.stale
+    ? { ageDays: f.ageDays, stale: true, staleNote: `This ${what} is ${f.ageDays} days old. ${why} Do not present it as current.` }
+    : { ageDays: f.ageDays, stale: false };
+}
+const SEARCH_STALE_WHY = "Marlo's daily capture has stopped, most likely because the Google connection needs reconnecting in Marlo Settings.";
+
 /** Run one read-only tool. Never throws: errors come back as `{ok:false}` text for the model. */
 export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown = {}): Promise<ToolResult> {
   const schema = Object.prototype.hasOwnProperty.call(TOOL_ARG_SCHEMAS, name) ? TOOL_ARG_SCHEMAS[name] : null;
@@ -229,11 +249,13 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
       case "get_search_summary": {
         const snap = await ports.getSearchSnapshot();
         if (!snap) return noData("search data", "No Search Console data stored yet. The user needs to connect Google Search Console.");
+        if (snap.propertyMismatch) return wrongSite("search data", snap.propertyMismatch);
         const w = snap.payload.windows;
         const totals = summaryTotals(w.d28);
         const prev = summaryTotals(w.prev28);
         return pack({
           dataDate: snap.snapshotDate,
+          ...aged(snap.snapshotDate, ports.now(), STALE_AFTER_DAYS.search, "search data", SEARCH_STALE_WHY),
           window: { from: w.d28.startDate, to: w.d28.endDate },
           totals: { clicks: Math.round(totals.clicks), views: Math.round(totals.impressions), avgPosition: round(totals.position) },
           previous28Days: { clicks: Math.round(prev.clicks), views: Math.round(prev.impressions), avgPosition: round(prev.position) },
@@ -244,11 +266,12 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
       case "list_opportunities": {
         const snap = await ports.getSearchSnapshot();
         if (!snap) return noData("search opportunities", "No Search Console data stored yet.");
+        if (snap.propertyMismatch) return wrongSite("search opportunities", snap.propertyMismatch);
         const g = buildOpportunities(snap.payload);
         const only = typeof args.type === "string" ? (args.type as OpportunityType) : null;
         const all = [...g.ranking, ...g.ctr, ...g.declining, ...g.newQueries, ...g.lostQueries];
         const rows = (only ? all.filter((o) => o.type === only) : all).slice(0, limit).map(oppRow);
-        return pack({ dataDate: snap.snapshotDate, changeCounts: g.changes, opportunities: rows });
+        return pack({ dataDate: snap.snapshotDate, ...aged(snap.snapshotDate, ports.now(), STALE_AFTER_DAYS.search, "search data", SEARCH_STALE_WHY), changeCounts: g.changes, opportunities: rows });
       }
       case "list_findings": {
         const status = typeof args.status === "string" ? args.status : null;
@@ -277,7 +300,7 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
       case "get_audit_summary": {
         const a = await ports.getAuditSummary();
         if (!a) return { ok: true, content: JSON.stringify({ available: false, neverAudited: true, what: "site audit", note: "No SEO audit has been run for this project yet. Tell the user to run one; do not guess what is wrong with the site." }) };
-        return pack({ ...a, topIssues: a.topIssues.slice(0, MAX_ROWS) });
+        return pack({ ...a, ...aged(a.checkedAt, ports.now(), STALE_AFTER_DAYS.audit, "audit", "The site may have changed since; run a new audit before relying on it."), topIssues: a.topIssues.slice(0, MAX_ROWS) });
       }
       case "list_competitors": {
         const urls = await ports.listCompetitors();
@@ -319,9 +342,12 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
         const g = await ports.getGeoStatus();
         if (!g) return noData("GEO check", "No GEO citation check has been run for this project yet.");
         const found = g.rows.filter((r) => r.found).length;
+        const named = g.rows.filter((r) => r.mentioned).length;
         return pack({
-          checkedAt: g.checkedAt, queriesChecked: g.rows.length, cited: found, notCited: g.rows.length - found,
-          results: g.rows.slice(0, MAX_ROWS).map((r) => ({ query: r.query, cited: r.found, page: r.matchedUrl ?? null })),
+          checkedAt: g.checkedAt, ...aged(g.checkedAt, ports.now(), STALE_AFTER_DAYS.geo, "AI-search check", "The check runs weekly, so it may have stopped."),
+          queriesChecked: g.rows.length, cited: found, notCited: g.rows.length - found,
+          ...(g.rows.some((r) => r.mentioned !== undefined) ? { namedInAnswer: named } : {}),
+          results: g.rows.slice(0, MAX_ROWS).map((r) => ({ query: r.query, cited: r.found, ...(r.mentioned !== undefined ? { named: r.mentioned } : {}), page: r.matchedUrl ?? null })),
         });
       }
       default:
