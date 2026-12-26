@@ -7,6 +7,7 @@ import { Mail, Lock, KeyRound, ArrowLeft } from "lucide-react";
 import GhostLoader from "@/components/shared/GhostLoader";
 import { createClient } from "@/utils/supabase/client";
 import { sessionMarkerCookie } from "@/utils/supabase/sessionPersistence";
+import { safeConsentNext } from "@/lib/domain/mcp/safeNext";
 import { FEATURES } from "@/lib/features";
 import { scopesFor } from "@/lib/googleOAuthScopes";
 import type { AuditFunnelPayload } from "@/lib/analytics/auditFunnel";
@@ -225,7 +226,7 @@ export default function LoginPage() {
       } else if (authError) {
         setError(authError.message);
       } else {
-        router.push("/dashboard");
+        router.push(safeConsentNext(searchParams.get("next")) ?? "/dashboard");
         router.refresh();
       }
     }
