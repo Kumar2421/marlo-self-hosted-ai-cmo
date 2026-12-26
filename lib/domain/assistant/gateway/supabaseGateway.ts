@@ -3,7 +3,8 @@ import type { Action, ActionStatus, ActionType } from "../../actions/actionTypes
 import type { Finding } from "../../findings/findingTypes.ts";
 import { compareFindingsByPriority } from "../../findings/findingPriority.ts";
 import type { SearchSnapshotPayload } from "../../search/searchSnapshot.ts";
-import { auditFromRow, geoFromRow, LEAD_SCAN_LIMIT, summarizeLeads, type LeadRow } from "../../chat/chatQueries.ts";
+import { auditFromRow, geoFromRow, geoFromRuns, LEAD_SCAN_LIMIT, summarizeLeads, type GeoRunLite, type LeadRow } from "../../chat/chatQueries.ts";
+import { hostOf, propertyHost, propertyMatchesSite } from "../../integrations/googleMatch.ts";
 import { isFindingId, requireHostedScope, ScopeError, type GatewayScope } from "./scope.ts";
 import type { DataGateway } from "./types.ts";
 
@@ -81,7 +82,16 @@ export function createSupabaseGateway(db: SupabaseClient): DataGateway {
         .order("snapshot_date", { ascending: false }).limit(1);
       if (error) throw new Error(`Could not load search snapshot: ${error.message}`);
       const row = mine(data, userId, projectId)[0];
-      return row ? { snapshotDate: String(row.snapshot_date), payload: row.payload as SearchSnapshotPayload } : null;
+      if (!row) return null;
+      const payload = row.payload as SearchSnapshotPayload;
+      // A snapshot captured for another site (a wrongly chosen Search Console property) must not pass as this project's.
+      const { data: proj, error: projError } = await db.from("projects").select("url").eq("id", projectId).eq("owner_id", userId).limit(1);
+      if (projError) throw new Error(`Could not load project: ${projError.message}`);
+      const projectUrl = (Array.isArray(proj) ? (proj[0] as Row | undefined)?.url : undefined) as string | undefined;
+      const propertyMismatch = propertyMatchesSite(projectUrl, payload?.siteUrl)
+        ? undefined
+        : { property: propertyHost(payload?.siteUrl) ?? "another site", site: hostOf(projectUrl) ?? "this site" };
+      return { snapshotDate: String(row.snapshot_date), payload, ...(propertyMismatch ? { propertyMismatch } : {}) };
     },
 
     async listFindings(scope) {
@@ -135,6 +145,14 @@ export function createSupabaseGateway(db: SupabaseClient): DataGateway {
 
     async getGeoStatus(scope) {
       const { userId, projectId } = await begin(scope);
+      // Run history is what the dashboard and the daily job write; the older geo_checks row is only a fallback.
+      const { data: runData, error: runError } = await db
+        .from("geo_runs").select("user_id, project_id, prompt, run_at, mentioned, cited")
+        .eq("user_id", userId).eq("project_id", projectId)
+        .order("run_at", { ascending: false }).limit(300);
+      if (runError) throw new Error(`Could not load GEO runs: ${runError.message}`);
+      const fromRuns = geoFromRuns(mine(runData, userId, projectId) as unknown as GeoRunLite[]);
+      if (fromRuns) return fromRuns;
       const { data, error } = await db
         .from("geo_checks").select("user_id, project_id, payload, checked_at")
         .eq("user_id", userId).eq("project_id", projectId).limit(1);

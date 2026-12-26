@@ -1,7 +1,8 @@
 import type { Action, ActionStatus, ActionType } from "../../actions/actionTypes.ts";
 import type { Finding } from "../../findings/findingTypes.ts";
 import type { SearchSnapshotPayload } from "../../search/searchSnapshot.ts";
-import { auditFromRow, geoFromRow, LEAD_SCAN_LIMIT, summarizeLeads, type LeadRow } from "../../chat/chatQueries.ts";
+import { auditFromRow, geoFromRow, geoFromRuns, LEAD_SCAN_LIMIT, summarizeLeads, type GeoRunLite, type LeadRow } from "../../chat/chatQueries.ts";
+import { hostOf, propertyHost, propertyMatchesSite } from "../../integrations/googleMatch.ts";
 import { isFindingId, requireLocalScope } from "./scope.ts";
 import type { DataGateway } from "./types.ts";
 
@@ -52,7 +53,14 @@ export function createSqliteGateway(db: SqliteLike): DataGateway {
       const rows = db.prepare("SELECT project_id, snapshot_date, payload FROM search_snapshots WHERE project_id = ? ORDER BY snapshot_date DESC LIMIT 1").all(projectId);
       const row = inProject(rows, projectId)[0];
       const payload = row ? parse<SearchSnapshotPayload | null>(row.payload, null) : null;
-      return row && payload ? { snapshotDate: String(row.snapshot_date), payload } : null;
+      if (!row || !payload) return null;
+      // A snapshot captured for another site must not pass as this project's.
+      const proj = (db.prepare("SELECT id, url FROM projects WHERE id = ? LIMIT 1").all(projectId) as Row[]).find((r) => r.id === projectId);
+      const projectUrl = typeof proj?.url === "string" ? proj.url : undefined;
+      const propertyMismatch = propertyMatchesSite(projectUrl, payload.siteUrl)
+        ? undefined
+        : { property: propertyHost(payload.siteUrl) ?? "another site", site: hostOf(projectUrl) ?? "this site" };
+      return { snapshotDate: String(row.snapshot_date), payload, ...(propertyMismatch ? { propertyMismatch } : {}) };
     },
     async listFindings(scope) {
       const { projectId } = requireLocalScope(scope);
@@ -92,6 +100,10 @@ export function createSqliteGateway(db: SqliteLike): DataGateway {
     },
     async getGeoStatus(scope) {
       const { projectId } = requireLocalScope(scope);
+      // Run history first (what the dashboard and the daily job write); geo_checks is the older fallback.
+      const runs = db.prepare("SELECT project_id, prompt, run_at, mentioned, cited FROM geo_runs WHERE project_id = ? ORDER BY run_at DESC LIMIT 300").all(projectId);
+      const fromRuns = geoFromRuns(inProject(runs, projectId) as unknown as GeoRunLite[]);
+      if (fromRuns) return fromRuns;
       const rows = db.prepare("SELECT project_id, payload, checked_at FROM geo_checks WHERE project_id = ? LIMIT 1").all(projectId);
       const row = inProject(rows, projectId)[0];
       return geoFromRow(row ? { payload: row.payload, checked_at: String(row.checked_at) } : null);

@@ -1,7 +1,6 @@
 import type { Finding } from "../../findings/findingTypes.ts";
 import type { Action } from "../../actions/actionTypes.ts";
-import type { SearchSnapshotPayload } from "../../search/searchSnapshot.ts";
-import type { AuditSummary, GeoStatus, LeadSummary } from "../../chat/tools.ts";
+import type { AuditSummary, GeoStatus, LeadSummary, SearchSnapshotResult } from "../../chat/tools.ts";
 import type { GatewayScope } from "./scope.ts";
 
 /**
@@ -10,7 +9,7 @@ import type { GatewayScope } from "./scope.ts";
  * and no write method. Results are re-checked against the scope before they are returned.
  */
 export interface DataGateway {
-  getSearchSnapshot(scope: GatewayScope): Promise<{ snapshotDate: string; payload: SearchSnapshotPayload } | null>;
+  getSearchSnapshot(scope: GatewayScope): Promise<SearchSnapshotResult>;
   listFindings(scope: GatewayScope): Promise<Finding[]>;
   /** null when the id does not exist in THIS user's project (other projects look identical to missing). */
   getFinding(scope: GatewayScope, id: string): Promise<Finding | null>;
