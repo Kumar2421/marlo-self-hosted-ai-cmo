@@ -35,6 +35,7 @@ export const TOOL_LEVELS: Readonly<Record<string, McpLevel>> = {
   get_geo_status: "read",
   get_audit_summary: "read",
   list_competitors: "read",
+  run_seo_audit: "write",
 };
 
 /** The level a tool needs, or null for an unknown tool (callers must refuse null). */
