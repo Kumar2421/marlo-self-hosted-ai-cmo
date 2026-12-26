@@ -4,13 +4,17 @@
 
 Please report security issues **privately**.
 
-1. **Preferred:** use GitHub private vulnerability reporting. On [github.com/Kumar2421/marlo-self-hosted-ai-cmo](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo), go to **Security → Report a vulnerability**.
-2. **If that option is not available:** email `<security contact: to be added by the maintainer>`. If you cannot reach that address, open a GitHub issue that asks for a private channel, **without any details** of the issue.
+Use GitHub private vulnerability reporting: on [github.com/Kumar2421/marlo-self-hosted-ai-cmo](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo), go to **Security → Report a vulnerability** (or open [the report form](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/security/advisories/new) directly). If that option is not available to you, open a GitHub issue that asks for a private channel, **without any details** of the issue.
 
 Include the affected URL or route, steps to reproduce, the impact you observed, and the commit or deployment you tested. Please don't access other users' data, degrade the hosted service, or run automated scanners against `app.marlo.mlforge.in`. Test against your own self-hosted instance when you can.
+
+## What to expect
+
+We aim to acknowledge a report within 3 working days and to tell you what we plan to do within 10. Fixes for confirmed issues ship on `main` first, then in the next release. We will credit you in the release notes unless you prefer not to be named.
+
 ## Supported versions
 
-Only the latest `main` and the hosted app at `app.marlo.mlforge.in` receive security fixes. There are no versioned releases yet.
+Security fixes land on `main`, on the hosted app at `app.marlo.mlforge.in`, and in the **latest [release](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases)**. Older releases are not patched; upgrade to the latest one.
 
 ## Scope
 

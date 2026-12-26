@@ -5,11 +5,14 @@
 **Open-source AI CMO. Marlo audits your website, finds what's holding it back in search and AI answers, helps you fix it, and only calls a fix verified when it has evidence.**
 
 [![CI](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Kumar2421/marlo-self-hosted-ai-cmo?label=release)](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](./LICENSE)
+[![Node 24.12+](https://img.shields.io/badge/node-%E2%89%A524.12-339933.svg)](package.json)
+[![MCP](https://img.shields.io/badge/MCP-hosted%20server-purple.svg)](docs/mcp.md)
 [![Pricing: beta](https://img.shields.io/badge/pricing-beta-orange.svg)](docs/plans-and-pricing.md)
 [![Hosted app](https://img.shields.io/badge/hosted-app.marlo.mlforge.in-black.svg)](https://app.marlo.mlforge.in)
 
-[Hosted app](https://app.marlo.mlforge.in) · [Self-host](#self-host) · [Docs](docs/README.md) · [Pricing (beta)](https://app.marlo.mlforge.in/pricing) · [Changelog](CHANGELOG.md)
+[Hosted app](https://app.marlo.mlforge.in) · [Self-host](#self-host) · [Docs](docs/README.md) · [MCP](docs/mcp.md) · [Pricing (beta)](https://app.marlo.mlforge.in/pricing) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 <img src="docs/images/demo.gif" alt="Marlo demo on the live app: Context documents, each Analytics tab, a finding, and the panels collapsing and reopening" width="860">
 
@@ -63,9 +66,10 @@ Marlo is in beta. This table says what to rely on today.
 | Notifications | Beta | In-app bell. Email only when Resend is configured. |
 | AI CMO chat | Beta | Read-only tools over your project data, scoped to the active project and run under your own session. Marlo picks the model and retries on a backup model if a request fails. Chats are saved on the server for 90 days, and you can delete one or all. Monthly message limits are built but off during beta. Starting an audit from chat is not available yet. |
 | CMS publish (WordPress, Webflow) | Experimental | You preview and approve every write. WordPress SEO fields need Yoast or Rank Math REST meta. Webflow field names have not been checked against live sites. |
-| Leads, outreach and social drafts | Experimental | People search needs Tavily. Gmail outreach uses your own Gmail account. X, LinkedIn and Reddit posts are drafts: "Post" opens the network's compose page. Local business search is "Coming soon" on hosted and works on self-host with your own Google Cloud key. |
+| Leads, outreach and social drafts | Experimental | A lead counts as qualified only with a way to reach it (an email found on a page, a WhatsApp number or a LinkedIn profile), a reason it fits your profile, and a source page; guessed emails are off by default. Company search reads each company's own site for a contact, and a profile that names a job title tries companies first because LinkedIn pages never show an email. People search needs Tavily. Gmail outreach uses your own Gmail account, with an unsubscribe link, a 30-day repeat rule and a daily cap. X, LinkedIn and Reddit posts are drafts: "Post" opens the network's compose page. Local business search is "Coming soon" on hosted and works on self-host with your own Google Cloud key. |
 | Docker self-host | Beta | `docker compose up -d --build` runs the SQLite self-host with a persistent volume and a non-root user. Optional `MARLO_ACCESS_PASSWORD` adds HTTP Basic access for servers other people can reach. The image is about 450 MB and is published for amd64 and arm64 as `ghcr.io/kumar2421/marlo`. |
-| MCP server for AI assistants (`marlo-mcp`) | Beta | One read-only tool, `audit_site`: audits one page and returns the top findings with evidence and a fix. It calls the public audit endpoint, so it shows 3 findings per page. See [packages/marlo-mcp](packages/marlo-mcp). |
+| Hosted MCP server (`/api/mcp`) | Beta | Connect Claude, ChatGPT or Claude Code to your own Marlo account over OAuth. Ten read tools over your projects, findings, audit, search data, GEO status, leads and competitors, plus `run_seo_audit` (uses credits). Each connection has a level you can change or revoke in Settings. Answers say how old the data is. Hosted only; nothing is sent or published. See [docs/mcp.md](docs/mcp.md). |
+| `marlo-mcp` (public audit tool) | Beta | One read-only tool, `audit_site`: audits one page with no account and returns the top findings with evidence and a fix. It calls the public audit endpoint, so it shows 3 findings per page. See [packages/marlo-mcp](packages/marlo-mcp). |
 | Plans and pricing | Beta | Free, Lite and Pro are defined, but there is no payment gateway yet and enforcement is off. See [Plans and pricing](#plans-and-pricing). |
 
 ## Hosted or self-host
@@ -120,7 +124,15 @@ Open **http://localhost:3000/dashboard** and add a model key in **Settings → L
 
 ### Use Marlo from your AI assistant (MCP)
 
-`marlo-mcp` lets Claude, Cursor, Windsurf and other MCP clients audit a page from chat. Add it to your client:
+**Your own account (hosted).** Connect Claude Code with one command, or add `https://app.marlo.mlforge.in/api/mcp` as a custom connector in Claude or ChatGPT, then approve access on the Marlo page that opens:
+
+```bash
+claude mcp add --transport http marlo https://app.marlo.mlforge.in/api/mcp
+```
+
+Then ask: "What should I fix first on my site?" Manage or revoke connections in **Settings → Integrations → AI assistants**. Details and the tool list: [docs/mcp.md](docs/mcp.md).
+
+**Any page, no account.** `marlo-mcp` lets Claude, Cursor, Windsurf and other MCP clients audit one page from chat. Add it to your client:
 
 ```json
 { "mcpServers": { "marlo": { "command": "npx", "args": ["-y", "marlo-mcp"] } } }
@@ -175,6 +187,7 @@ For data flow, cron jobs, the GitHub App loop and setup state, see [docs/archite
 - **OAuth.** Google, Gmail and GitHub connect flows use a single-use, expiring `state` value. On hosted, only the user who started a flow can complete it. Email unsubscribe links use signed, expiring HMAC tokens.
 - **Keys.** The operator's provider keys are never sent to a base URL that a user supplied ([#170](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/170)).
 - **External writes.** Fix PRs and CMS publishes need a signed, expiring approval. PRs are drafts, and nothing auto-merges or auto-posts.
+- **MCP.** The hosted server verifies the access token on every call, checks project ownership each time, wraps text from your site and leads as untrusted data, and lets you lower or revoke each connection. It cannot send or publish anything ([docs/mcp.md](docs/mcp.md)).
 - **Cron routes** require a `CRON_SECRET` bearer token, compared in constant time.
 - The Content-Security-Policy header is still **report-only**.
 
@@ -206,7 +219,8 @@ Coming next, in order: finish the core loop (findings, re-check, GEO gaps), then
 |---|---|
 | [docs/README.md](docs/README.md) | Map of all docs |
 | [docs/self-hosting.md](docs/self-hosting.md) | Self-host step by step (Node or Docker), SQLite or Supabase, access password, cron recipe, troubleshooting |
-| [packages/marlo-mcp](packages/marlo-mcp/README.md) | The MCP server: install, configuration, limits |
+| [docs/mcp.md](docs/mcp.md) | The hosted MCP server: connect, tools, permission levels, security |
+| [packages/marlo-mcp](packages/marlo-mcp/README.md) | The `marlo-mcp` public audit tool: install, configuration, limits |
 | [docs/architecture.md](docs/architecture.md) | Data flow, store pairs, crons, GitHub App loop, setup state, finding lifecycle |
 | [docs/plans-and-pricing.md](docs/plans-and-pricing.md) | Plan matrix, limits, how enforcement works |
 | [docs/security.md](docs/security.md) | Protections and how to report a vulnerability |
@@ -218,7 +232,7 @@ Coming next, in order: finish the core loop (findings, re-check, GEO gaps), then
 
 ## Contributing
 
-Issues and pull requests are welcome. The rule for features matches the code: **use real data or say plainly that it is not available. Never show a plausible-looking fake.** If you add a feature, show its empty, loading and error states too.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Use the [issue forms](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/issues/new/choose) for bugs and ideas, and report security problems privately ([SECURITY.md](SECURITY.md)). The rule for features matches the code: **use real data or say plainly that it is not available. Never show a plausible-looking fake.** If you add a feature, show its empty, loading and error states too.
 
 ```bash
 npm test          # unit tests (node:test, tests/*.test.mts)

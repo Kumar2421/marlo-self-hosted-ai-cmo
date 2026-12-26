@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: Read the docs and FAQ
+    url: https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/blob/main/docs/README.md
+    about: Self-hosting, environment variables and common questions are answered here.
