@@ -14,7 +14,7 @@
     "seed:outcomes": "node --experimental-strip-types scripts/seed-outcomes.mts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.122.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@google/generative-ai": "^0.24.1",
     "@lottiefiles/dotlottie-react": "^0.19.16",
     "@modelcontextprotocol/sdk": "^1.32.3",
