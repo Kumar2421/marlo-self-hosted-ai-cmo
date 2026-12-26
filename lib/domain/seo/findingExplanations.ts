@@ -25,7 +25,7 @@ function num(evidence: Evidence, key: string): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-export function explainFinding(finding: { issueId: string; evidence: Evidence }): FindingExplanation {
+export function explainFinding(finding: { issueId: string; evidence: Evidence; label?: string }): FindingExplanation {
   const { issueId, evidence } = finding;
 
   if (issueId.startsWith("lighthouse-")) {
@@ -39,11 +39,15 @@ export function explainFinding(finding: { issueId: string; evidence: Evidence })
         recommendation: `${guide.fix} To check it: ${guide.verify}`,
       };
     }
+    const label = (finding.label ?? "").replace(/`/g, "").trim().slice(0, 120);
+    const check = label ? `"${label}" ` : "";
     return {
       whyItMatters: displayValue
-        ? `Lighthouse detected a ${mode} issue on the ${device} experience (${displayValue}). It is part of the measured page experience and should be reviewed alongside the other audit findings.`
-        : `Lighthouse detected a ${mode} issue on the ${device} experience. It is part of the measured page experience and should be reviewed alongside the other audit findings.`,
-      recommendation: "Review the Lighthouse audit detail, address the underlying page or application issue, then re-run the audit to verify the result.",
+        ? `Lighthouse flagged ${check}as a ${mode} issue on the ${device} experience (${displayValue}). It is part of the measured page experience and should be reviewed alongside the other audit findings.`
+        : `Lighthouse flagged ${check}as a ${mode} issue on the ${device} experience. It is part of the measured page experience and should be reviewed alongside the other audit findings.`,
+      recommendation: label
+        ? `Review the Lighthouse audit detail for "${label}", address the underlying page or application issue, then re-run the audit to verify the result.`
+        : "Review the Lighthouse audit detail, address the underlying page or application issue, then re-run the audit to verify the result.",
     };
   }
 

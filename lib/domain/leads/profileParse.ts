@@ -59,6 +59,31 @@ const NOT_A_NAME_WORD = new Set([
 /** Role keywords for the "Role, Company" rule. Deliberately broad, rule-only. */
 const ROLE_WORD = /\b(founder|co-?founder|ceo|cto|cmo|coo|cfo|cpo|vp|svp|evp|president|director|head|chief|manager|lead|senior|principal|engineer|developer|designer|marketing|sales|growth|partner|owner|consultant|specialist|officer|analyst|architect|producer|editor|writer|advisor|strategist|recruiter|coach|product|operations|account|executive)\b/i;
 
+/** A company phrase that is only a legal suffix ("LLC") or only role words ("Customer Advocate") is not a company. */
+const LEGAL_SUFFIX_ONLY = /^(llc|l\.l\.c\.?|inc\.?|ltd\.?|limited|corp\.?|corporation|gmbh|pvt\.?|pvt\.? ltd\.?|plc|co\.?|company)$/i;
+
+const ROLE_NOUN = /^(advocate|representative|associate|assistant|intern|administrator|supervisor|technician|agent|freelancer|professional)$/i;
+const DEPARTMENT_WORD = /^(customer|success|support|service|services|client|clients|and|&|of|the|for)$/i;
+
+/** A job title cannot be a company. True when every word belongs to a job title and at least one is a real role word. */
+function isRoleOnly(text: string): boolean {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  const isRole = (w: string) => ROLE_WORD.test(w) || ROLE_NOUN.test(w);
+  return words.some(isRole) && words.every((w) => isRole(w) || DEPARTMENT_WORD.test(w));
+}
+
+const MAX_TITLE_LENGTH = 100;
+
+/** Where a title stops and the rest of a scraped profile starts. */
+const TITLE_RUNS_ON = /\s(?:Seniority|Location|Experience|Description|LinkedIn|Followers)\s*:|\s\[\.{3}\]|\s##\s/i;
+
+/** A job title only when it reads like one. A scraped blob (experience, recommendations) is cut at its first label, and what is still too long is dropped. */
+export function cleanTitle(raw: string): string {
+  const cut = stripDecoration(raw).split(TITLE_RUNS_ON)[0].trim();
+  return cut.length > MAX_TITLE_LENGTH ? "" : cut;
+}
+
 const TRAILING_STOPWORDS = new Set(["and", "&", "the", "of", "with", "for", "in", "at", "a", "an", "to", "by", "on", "-", "|", "/", "\u00b7"]);
 
 /** Accept only canonical person-profile URLs on any linkedin.com host. */
@@ -144,6 +169,9 @@ export function cleanCompany(raw: string): string | null {
   while (words.length && TRAILING_STOPWORDS.has(words[words.length - 1].toLowerCase())) words.pop();
   text = words.join(" ");
   if (!text || text.length < 2 || text.length > MAX_COMPANY_LENGTH) return null;
+  // A cut-off name ("Royal Care ...") is not the company's real name.
+  if (/(\.{2,}|\u2026)$/.test(raw.trim()) || /(\.{2,}|\u2026)$/.test(text)) return null;
+  if (LEGAL_SUFFIX_ONLY.test(text) || isRoleOnly(text)) return null;
   if (words.length > MAX_COMPANY_WORDS) return null;
   if (NOT_A_COMPANY.test(text)) return null;
   if (isGeographyTerm(text)) return null;
@@ -230,7 +258,7 @@ export function parseLinkedInResult(result: LinkedInSearchResult, context: Parse
   return {
     name,
     headline,
-    title: currentRole,
+    title: cleanTitle(currentRole),
     seniority,
     location,
     followers: parseFollowers(content),

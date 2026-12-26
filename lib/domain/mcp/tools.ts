@@ -2,6 +2,7 @@ import type { McpPrincipal } from "./authenticate.ts";
 import { levelAllows, requiredLevel } from "./levels.ts";
 import { isUuid } from "../assistant/gateway/scope.ts";
 import { runTool, type ChatPorts } from "../chat/tools.ts";
+import { hostOf } from "../integrations/googleMatch.ts";
 
 /**
  * MCP tool dispatch. Pure and port-based: the route supplies the ports (user-scoped reads), this file
@@ -47,10 +48,21 @@ export async function runMcpTool(principal: McpPrincipal, ports: McpToolPorts, n
 
   try {
     if (name === "list_projects") {
-      const projects = (await ports.listProjects(principal.userId))
-        .slice(0, MAX_PROJECTS)
-        .map((p) => ({ id: p.id, name: p.name, url: p.url }));
-      return { ok: true, text: JSON.stringify({ projects }) };
+      const listed = (await ports.listProjects(principal.userId)).slice(0, MAX_PROJECTS);
+      const projects = listed.map((p) => {
+        // Two projects for one site split its findings and data. Say so instead of letting the assistant mix them up.
+        const host = hostOf(p.url);
+        const same = host ? listed.filter((o) => o.id !== p.id && hostOf(o.url) === host).map((o) => o.id) : [];
+        return { id: p.id, name: p.name, url: p.url, ...(same.length ? { sameSiteAs: same } : {}) };
+      });
+      const hasTwins = projects.some((p) => "sameSiteAs" in p);
+      return {
+        ok: true,
+        text: JSON.stringify({
+          projects,
+          ...(hasTwins ? { note: "Projects that list sameSiteAs are the same website. Their data is separate, so ask the user which one to use." } : {}),
+        }),
+      };
     }
 
     const { projectId, rest } = splitProjectId(args);

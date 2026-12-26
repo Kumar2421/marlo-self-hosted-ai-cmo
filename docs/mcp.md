@@ -35,13 +35,13 @@ Every tool except `list_projects` takes a `project_id` from `list_projects`.
 
 | Tool | Level | What it returns |
 |---|---|---|
-| `list_projects` | Read | Your projects (id, name, URL) |
-| `get_audit_summary` | Read | The latest audit: errors, warnings, top issues, scores |
-| `list_findings`, `get_finding` | Read | Findings in the same order as the dashboard's Fix first list, and one finding with its evidence and recommendation |
+| `list_projects` | Read | Your projects (id, name, URL). Two projects for the same site are flagged with `sameSiteAs` |
+| `get_audit_summary` | Read | The latest audit: errors and warnings (page checks plus Lighthouse), top issues, scores, and when findings were last confirmed |
+| `list_findings`, `get_finding` | Read | Findings in the same order as the dashboard's Fix first list, each with its title and current fix text, and one finding with its evidence and recommendation. `fixed` means marked done and not re-checked yet; only `verified` means Marlo re-checked it |
 | `get_search_summary`, `list_opportunities` | Read | Search Console clicks, views, position, top queries, and ranking or snippet opportunities |
-| `list_actions_and_outcomes` | Read | Changes you tracked and whether they worked |
+| `list_actions_and_outcomes` | Read | Changes you tracked, the finding each belongs to, and whether they worked |
 | `get_geo_status` | Read | Whether AI answers named or cited your site in the latest runs |
-| `list_leads` | Read | Lead counts and a short recent list. Email addresses are never shown |
+| `list_leads` | Read | Lead counts and a short recent list, with how many are not listed. Email addresses are never shown |
 | `list_competitors` | Read | Competitor sites you track |
 | `run_seo_audit` | Read and draft | Audits the project's own site and returns the summary. Uses 5 credits (the first audit of a new project is free), takes up to a minute, and is limited to 5 per hour |
 

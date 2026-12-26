@@ -32,6 +32,8 @@ type AuditLikePayload = {
   url?: string;
   meta?: { indexable?: boolean };
   issues?: Array<{ label?: unknown; level?: unknown }>;
+  /** Structured findings. Lighthouse problems (speed, accessibility) live only here, not in `issues`. */
+  findings?: Array<{ category?: unknown; severity?: unknown; label?: unknown; evidence?: { device?: unknown } }>;
   pageSpeed?: { mobile?: { performance: number; accessibility: number; bestPractices: number; seo: number } };
 };
 
@@ -47,13 +49,21 @@ export function auditFromRow(row: { payload: unknown; created_at: string; url?: 
   const issues = (Array.isArray(a.issues) ? a.issues : [])
     .filter((i) => typeof i?.label === "string")
     .map((i) => ({ label: (i.label as string).slice(0, 160), level: (i.level === "Error" ? "Error" : "Warning") as "Warning" | "Error" }));
-  const errors = issues.filter((i) => i.level === "Error");
-  const warnings = issues.filter((i) => i.level === "Warning");
+  // The page checks (title, headings, tags) are `issues`. Lighthouse results are only in `findings`, so count them too.
+  const lighthouse = (Array.isArray(a.findings) ? a.findings : [])
+    .filter((f) => f?.category === "lighthouse" && typeof f.label === "string")
+    .map((f) => ({
+      label: `Lighthouse${typeof f.evidence?.device === "string" ? ` (${f.evidence.device})` : ""}: ${(f.label as string).slice(0, 140)}`,
+      level: (f.severity === "Error" ? "Error" : "Warning") as "Warning" | "Error",
+    }));
+  const errors = [...issues, ...lighthouse].filter((i) => i.level === "Error");
+  const warnings = [...issues, ...lighthouse].filter((i) => i.level === "Warning");
   return {
     url: a.url ?? row.url ?? "",
     checkedAt: row.created_at,
     errors: errors.length,
     warnings: warnings.length,
+    lighthouseProblems: lighthouse.length,
     indexable: a.meta?.indexable !== false,
     topIssues: [...errors, ...warnings].slice(0, 10),
     scores: a.pageSpeed?.mobile ?? null,
