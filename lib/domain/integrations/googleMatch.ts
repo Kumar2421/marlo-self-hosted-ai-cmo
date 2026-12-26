@@ -18,6 +18,24 @@ function searchConsoleHost(resourceId: string): string | undefined {
   return hostOf(resourceId);
 }
 
+/**
+ * Whether a Search Console property belongs to the project's site: same host, or a domain property
+ * ("sc-domain:example.com") that covers the project's host. Used to refuse data that was captured for another site.
+ * With no usable project URL there is nothing to compare, so it matches (the caller cannot tell).
+ */
+export function propertyMatchesSite(projectUrl: string | null | undefined, siteUrl: string | null | undefined): boolean {
+  const project = hostOf(projectUrl);
+  const property = siteUrl ? searchConsoleHost(siteUrl) : undefined;
+  if (!project || !property) return true;
+  if (project === property) return true;
+  return Boolean(siteUrl?.startsWith("sc-domain:")) && project.endsWith(`.${property}`);
+}
+
+/** The host a Search Console property is for, for messages ("marlo.mlforge.in"). */
+export function propertyHost(siteUrl: string | null | undefined): string | undefined {
+  return siteUrl ? searchConsoleHost(siteUrl) : undefined;
+}
+
 /** First label of a host: "example.com" → "example", "shop.example.co.uk" → "shop". */
 function brandLabel(host: string): string {
   return host.split(".")[0];
