@@ -3,6 +3,7 @@ import WordPressCard from "@/components/settings/WordPressCard";
 import WebflowCard from "@/components/settings/WebflowCard";
 import GoogleAnalyticsCard from "@/components/settings/GoogleAnalyticsCard";
 import GmailCard from "@/components/settings/GmailCard";
+import McpConnectionsCard from "@/components/settings/McpConnectionsCard";
 import { SettingsPageHeader, SettingsSection } from "@/components/settings/ui";
 import { FEATURES } from "@/lib/features";
 
@@ -32,6 +33,12 @@ export default function IntegrationsPage() {
           caption="Connect Gmail to send and follow up on lead outreach from your own address."
         >
           <GmailCard />
+        </SettingsSection>
+      )}
+
+      {FEATURES.PLATFORM_MODE && (
+        <SettingsSection title="AI assistants" caption="Connect Claude or ChatGPT to use Marlo from chat.">
+          <McpConnectionsCard />
         </SettingsSection>
       )}
 
