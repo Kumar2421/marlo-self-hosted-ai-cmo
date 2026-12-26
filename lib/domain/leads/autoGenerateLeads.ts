@@ -7,7 +7,7 @@ import { verifyMissingEmails } from "@/lib/domain/leads/verifyMissingEmails";
 import { personLeadFields } from "./leadRow.ts";
 import { createLeadDedupe } from "./leadDedupe.ts";
 import { platformKeyFor, PLATFORM_DEFAULT_MODELS } from "@/lib/llm/platformKeys";
-import { runAutoCompanyLeads, usesCompanySearch } from "./company/autoCompanyLeads.ts";
+import { runAutoCompanyLeads, triesCompaniesFirst, usesCompanySearch } from "./company/autoCompanyLeads.ts";
 import { hostOf } from "./company/companySites.ts";
 import { enrichBusiness } from "./local/websiteContact.ts";
 import { tavilyProvider } from "../websearch/searchProvider.ts";
@@ -72,6 +72,13 @@ export async function generateAutoLeads(
   // A profile with no job title sells to businesses: the free daily leads are companies found on the web, which
   // needs no model. Only a profile that names a role runs the LinkedIn people search below.
   if (usesCompanySearch(profile)) return generateAutoCompanyLeads(db, userId, project, profile, tavilyKey, limit);
+
+  // A profile with a job title and company types: companies first, since their sites carry an email and a LinkedIn
+  // page never does. The people search below only runs when no reachable company turned up.
+  if (triesCompaniesFirst(profile)) {
+    const companies = await generateAutoCompanyLeads(db, userId, project, profile, tavilyKey, limit);
+    if (companies.added > 0) return companies;
+  }
 
   const apiKey = platformKeyFor(AUTO_LEAD_PROVIDER_ID);
   const model = PLATFORM_DEFAULT_MODELS[AUTO_LEAD_PROVIDER_ID];
