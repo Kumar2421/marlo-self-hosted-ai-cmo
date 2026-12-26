@@ -2,7 +2,9 @@
 
 The latest release is [v1.1.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.1.0) (2026-12-26); the first was [v1.0.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.0.0) (2026-10-28). Earlier work is grouped by theme below. `main` is deployed to [app.marlo.mlforge.in](https://app.marlo.mlforge.in). This file groups merged pull requests by theme. PR numbers link to `github.com/Kumar2421/marlo-self-hosted-ai-cmo`.
 
-## Unreleased
+## v1.1.1: 2026-12-26 (#277)
+
+Answer-quality fixes from the MCP QA pass.
 
 ### Honest assistant answers
 
