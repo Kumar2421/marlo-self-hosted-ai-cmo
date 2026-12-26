@@ -69,6 +69,14 @@ export async function mockSettingsApi(page: Page) {
         email: "a.very.long.email.address.for.layout.testing@subdomain.example-company.test",
       });
     }
+    if (path === "/api/settings/mcp") {
+      return json(route, {
+        serverUrl: "https://app.example.com/api/mcp",
+        connections: [
+          { clientId: "client-1", clientName: "Claude Code on a laptop with a very long assistant name that must wrap", level: "write", connectedAt: "2026-12-26T09:00:00Z" },
+        ],
+      });
+    }
     if (path === "/api/credits") return json(route, { balance: 1200, billingEnabled: false });
     return json(route, {});
   });

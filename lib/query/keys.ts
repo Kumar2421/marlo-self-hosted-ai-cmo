@@ -20,6 +20,7 @@ export const qk = {
   usage: () => [...account, "usage"] as const,
   notifications: () => [...account, "notifications"] as const,
   notificationPrefs: () => [...account, "notification-prefs"] as const,
+  mcpConnections: () => [...account, "mcp-connections"] as const,
   project: scope,
   dashboardData: (projectId: string | undefined) => [...scope(projectId), "dashboard-data"] as const,
   audit: (projectId: string | undefined, url: string | undefined, version: number) =>
