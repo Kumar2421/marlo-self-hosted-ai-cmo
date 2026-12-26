@@ -11,12 +11,18 @@ import { createSupabaseGateway } from "@/lib/domain/assistant/gateway/supabaseGa
 import { gatewayChatPorts } from "@/lib/domain/assistant/gateway/gatewayPorts";
 import { publicRateLimiter } from "@/lib/domain/net/publicRuntime";
 import { createServiceClient } from "@/utils/supabase/serviceClient";
+import { spendCredits } from "@/lib/credits";
+import { runHostedAudit } from "@/lib/seoAuditServer";
+import { runAuditTool } from "@/lib/domain/mcp/auditTool";
+import { runTool } from "@/lib/domain/chat/tools";
+import type { McpToolPorts } from "@/lib/domain/mcp/tools";
 
 // Tool calls read the database and may run a few queries; keep the default timeout from cutting them off.
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const limiter = publicRateLimiter("open");
+const auditLimiter = publicRateLimiter("closed");
 const IP_LIMIT = { windowSec: 60, max: 120 };
 const USER_LIMIT = { windowSec: 60, max: 60 };
 
@@ -58,7 +64,7 @@ async function handle(req: Request): Promise<Response> {
   // Authorization was checked above, so this token is the verified bearer token.
   const token = /^Bearer\s+(\S+)/i.exec(authorization ?? "")?.[1] ?? "";
   const userDb = createUserTokenClient(token);
-  const ports = {
+  const ports: McpToolPorts = {
     listProjects: async (userId: string) => {
       const { data, error } = await userDb.from("projects").select("id, name, url").eq("owner_id", userId).limit(100);
       if (error) throw new Error("projects query failed");
@@ -71,6 +77,26 @@ async function handle(req: Request): Promise<Response> {
     },
     chatPortsFor: (userId: string, projectId: string) =>
       gatewayChatPorts(createSupabaseGateway(userDb), { userId, projectId }, { recommendationsFor: getFindingRecommendations }),
+    // Hosted audit of the project's own site. userId is the verified principal's id only; quick keeps PageSpeed inside the 60 s limit.
+    runAudit: (userId: string, projectId: string) => {
+      const serviceDb = createServiceClient();
+      return runAuditTool(userId, projectId, {
+        rateLimit: (id) => auditLimiter.hit(`mcp-audit:${id}`, 3600, 5),
+        loadProject: async (id, pid) => {
+          const { data, error } = await serviceDb.from("projects").select("name, url").eq("id", pid).eq("owner_id", id).maybeSingle();
+          if (error) throw new Error("projects query failed");
+          return (data ?? null) as { name: string; url: string } | null;
+        },
+        spend: (id, pid) => spendCredits(id, "seo_audit", { projectId: pid }),
+        run: async (id, pid, project) => {
+          await runHostedAudit(serviceDb, { userId: id, projectId: pid, project, url: project.url, quick: true });
+        },
+        readSummary: async () => {
+          const result = await runTool(await ports.chatPortsFor(userId, projectId), "get_audit_summary", {});
+          return { ok: result.ok, text: result.content };
+        },
+      });
+    },
   };
 
   // Stateless: a fresh server and transport per request, answered as plain JSON (no SSE, no session ids).

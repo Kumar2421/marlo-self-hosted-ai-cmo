@@ -14,6 +14,8 @@ export type McpToolPorts = {
   listProjects(userId: string): Promise<McpProject[]>;
   ownsProject(userId: string, projectId: string): Promise<boolean>;
   chatPortsFor(userId: string, projectId: string): ChatPorts | Promise<ChatPorts>;
+  /** Runs a fresh SEO audit of the project's own site (credits, rate limit and refund are inside the port). */
+  runAudit(userId: string, projectId: string): Promise<McpToolResult>;
 };
 
 export type McpToolResult = { ok: boolean; text: string };
@@ -54,6 +56,8 @@ export async function runMcpTool(principal: McpPrincipal, ports: McpToolPorts, n
     const { projectId, rest } = splitProjectId(args);
     if (!projectId) return fail(MCP_MESSAGES.projectRequired);
     if (!(await ports.ownsProject(principal.userId, projectId))) return fail(MCP_MESSAGES.notFound);
+
+    if (name === "run_seo_audit") return await ports.runAudit(principal.userId, projectId);
 
     const result = await runTool(await ports.chatPortsFor(principal.userId, projectId), name, rest);
     return { ok: result.ok, text: result.content };

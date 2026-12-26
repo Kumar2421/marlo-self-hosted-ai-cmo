@@ -5,17 +5,16 @@ import { PSI_ONBOARDING_TIMEOUT_MS } from "@/lib/domain/seo/pageSpeedInsights";
 import { FEATURES } from "@/lib/features";
 import { createClient } from "@/utils/supabase/server";
 import { createServiceClient } from "@/utils/supabase/serviceClient";
+import { runHostedAudit } from "@/lib/seoAuditServer";
 import { spendCredits, withRefund, isFailedResponse, InsufficientCreditsError, type CreditTicket } from "@/lib/credits";
-import { upsertFinding as upsertFindingSupabase } from "@/lib/domain/findings/findingStoreSupabase";
 import { upsertFinding } from "@/lib/domain/findings/findingStore";
 import { getActiveProjectId } from "@/lib/domain/shared/getActiveProjectId";
 import { takeCachedPublicAudit } from "@/lib/domain/seo/publicAuditCache";
 import { auditFindingInputs, saveAuditFindings } from "@/lib/domain/findings/auditFindings";
 import { flagVanishedFindings } from "@/lib/domain/findings/vanishedFindings";
-import { sqliteVanishPorts, supabaseVanishPorts } from "@/lib/domain/findings/findingRepositories";
+import { sqliteVanishPorts } from "@/lib/domain/findings/findingRepositories";
 import { decideAutoRename } from "@/lib/domain/project/projectName";
 import { withLastGoodPageSpeed, type PageSpeedCarrier } from "@/lib/domain/seo/pageSpeedFallback";
-import { resolvePlatformApiKey } from "@/lib/domain/shared/resolvePlatformApiKey";
 
 // Vercel: LLM/crawl calls can run past the 10s default — allow up to the
 // platform max for this route (Hobby plan caps at 60s; Pro allows more).
@@ -74,45 +73,8 @@ export async function POST(req: NextRequest) {
 
     return await withRefund(ticket, async () => {
       try {
-        const pageSpeedApiKey = (await resolvePlatformApiKey(db, user.id, "pagespeed_api_key")) || process.env.PAGESPEED_API_KEY || undefined;
-
-
-        // No PageSpeed key means this audit would produce the exact same
-        // result as the public /audit crawl for this URL — reuse it instead
-        // of crawling again if the user just came through that funnel.
-        const fresh = (!pageSpeedApiKey && takeCachedPublicAudit(url))
-          || await new SEOAgent(pageSpeedApiKey, pageSpeedOptions).audit(url);
-
-        // This run got no PageSpeed answer: keep the last good scores for this URL, dated, beside (never in) pageSpeed.
-        let auditResult = fresh;
-        if (fresh.pageSpeedUnavailable && !fresh.pageSpeed) {
-          const { data: previous } = await db
-            .from("seo_audits")
-            .select("payload, created_at")
-            .eq("user_id", user.id)
-            .eq("project_id", projectId)
-            .eq("url", url)
-            .maybeSingle();
-          auditResult = withLastGoodPageSpeed(fresh, (previous?.payload ?? null) as PageSpeedCarrier | null, previous?.created_at ?? null);
-        }
-
-        const createdAt = new Date().toISOString();
-        const { error } = await db.from("seo_audits").upsert(
-          { user_id: user.id, project_id: projectId, url, payload: auditResult, created_at: createdAt },
-          { onConflict: "project_id,url" }
-        );
-        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-        await saveAuditFindings((input) => upsertFindingSupabase(db, user.id, input), auditFindingInputs(projectId, auditResult));
-        await flagVanishedFindings(supabaseVanishPorts(db, user.id), projectId, auditResult, createdAt);
-
-        // The URL alone gave a placeholder name; the crawl knows the real brand. Only an auto-derived name is replaced.
-        const renamed = decideAutoRename(project.name, project.url, auditResult);
-        if (renamed) {
-          await db.from("projects").update({ name: renamed, updated_at: createdAt }).eq("id", projectId).eq("owner_id", user.id).eq("name", project.name);
-        }
-
-        return NextResponse.json(renamed ? { ...auditResult, projectRenamed: renamed } : auditResult);
+        const result = await runHostedAudit(db, { userId: user.id, projectId, project, url, quick });
+        return NextResponse.json(result);
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err);
         return NextResponse.json({ error: raw }, { status: 500 });

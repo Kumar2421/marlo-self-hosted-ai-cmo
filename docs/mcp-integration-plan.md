@@ -145,3 +145,36 @@ Decision gate after slice 1: test Claude Code, a Claude custom connector and a C
 
 ## Open question
 Should anyone besides the project owner be able to use a project through MCP? Assumed no, because Marlo has no project sharing today.
+
+## Mail through MCP (planning only, nothing built)
+
+### What Marlo does today (read from code, not run)
+- Hosted users connect their own Gmail with Google sign-in. Scopes asked: `gmail.send`, `gmail.readonly`, `userinfo.email`. Tokens live in Supabase Vault. Full mailbox access (`https://mail.google.com/`) is never asked and is not needed. `gmailCapabilities` reads the granted scopes, because Google lets people untick boxes.
+- Mail leaves from the user's own address and lands in their Sent folder. Thread and message ids are stored on the lead.
+- Sending is lead-bound. `POST /api/agents/leads/send-email` takes saved lead ids, never a free address. The server re-plans every send: unsubscribe list, one mail per person per 30 days, 25 a day per user across projects, guessed addresses only if accepted, and it refuses to send without a signing secret and app URL (every mail carries an unsubscribe link). A test send goes only to the user's own address. 1 credit per 5 mails, tracked, not blocking while billing is off.
+- Replies: "Check replies" reads the stored threads (`gmail.readonly`), spots "stop" requests, and drafts a follow-up. A human reviews it before anything is sent. There is no autonomous send.
+- So "send a direct mail to any address" does not exist today. It is only "send to a lead".
+
+### Plan for MCP
+| Tool | Level | What it does |
+|---|---|---|
+| `get_outreach_status` | read | Gmail connected, can send / can read, sent today, remaining of 25. No mail content. |
+| `draft_outreach_email` | write | Subject and body for one lead, plus the server's plan result (would it be blocked and why). Sends nothing. |
+| `request_outreach_send` | publish | Stores subject, body, template and lead ids as a pending send and returns "waiting for your approval in Marlo". Sends nothing. |
+| `list_outreach_replies` | write | Replies on threads Marlo itself sent, wrapped as untrusted text. Never the general inbox. |
+
+Rules:
+- The assistant never sends. A human approves in the dashboard, and only then the existing `handleSend` runs. The server re-plans at approval time, so caps, stop list and 30-day rule still decide. Reason: an assistant reads lead names, web pages and replies, which are untrusted text. If it could send from the user's real address, one injected sentence could mail anyone, hurt the user's sender reputation, or leak data.
+- Correction to the earlier plan: the existing actions queue cannot hold an email. `Action` requires a `findingId` and `ACTION_TYPES` are all SEO fixes. Mail approval needs its own small table (`mcp_pending_sends`: user, project, lead ids, subject, body, template, content hash, status, expires after 24 h; RLS on, service role only) and one dashboard card in the Leads panel showing the exact mail with Approve and Reject. Approval is the cookie-session owner only, never an MCP token.
+- Publish level stays off until `request_outreach_send` exists, as already planned.
+- No new Google scope. Self-host has no MCP.
+
+### Risks to settle before building
+1. Google verification. `gmail.readonly` is a restricted scope. Public use beyond 100 users needs Google's OAuth verification and a security assessment. If the consent screen is in "Testing", refresh tokens expire after 7 days and mail silently stops working. The owner has to check the consent screen status in Google Cloud. Not verifiable from this repo.
+2. Lead-bound or not. Sending to a typed address would bypass the unsubscribe and repeat rules. Safer: a typed address becomes a lead first, then the same rules apply. Replying inside an existing thread (a person who wrote to the user) is a different case and could skip the unsubscribe footer.
+3. Replies expose private mail. Limited to our own sent threads and marked untrusted.
+
+### Decisions (2026-12-26)
+- Google consent screen is in "Testing". Gmail refresh tokens expire after 7 days and only listed test users (max 100) can connect. Before any outside user relies on mail, the app needs Google's OAuth verification (restricted scope `gmail.readonly`, so a security assessment too). Until then MCP mail is built and tested with the owner's account only.
+- Mail stays lead-bound. A typed address is saved as a lead first (source "manual"), then the same unsubscribe, 30-day, daily-cap and signing rules apply. Replies inside an existing thread are a later, separate tool.
+- `request_outreach_send` only queues; the owner approves in the dashboard.
