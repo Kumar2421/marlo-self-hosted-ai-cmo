@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { McpSettingsResponse, SettableLevel } from "@/lib/domain/mcp/connections";
+import { parseSettingsResponse, type McpSettingsResponse, type SettableLevel } from "@/lib/domain/mcp/connections";
 import { fetchJson } from "@/lib/query/fetchJson";
 import { qk } from "@/lib/query/keys";
 
@@ -15,7 +15,11 @@ export function useMcpConnections() {
 
   const query = useQuery({
     queryKey: qk.mcpConnections(),
-    queryFn: () => fetchJson<McpSettingsResponse>(URL),
+    queryFn: async (): Promise<McpSettingsResponse> => {
+      const parsed = parseSettingsResponse(await fetchJson<unknown>(URL));
+      if (!parsed) throw new Error("Unexpected response");
+      return parsed;
+    },
   });
 
   const setLevelMutation = useMutation({

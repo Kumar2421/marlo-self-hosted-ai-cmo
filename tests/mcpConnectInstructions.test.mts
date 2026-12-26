@@ -25,3 +25,37 @@ test("connected date is formatted in UTC, and invalid input gives an empty strin
   assert.equal(formatConnectedDate("not a date"), "");
   assert.equal(formatConnectedDate(""), "");
 });
+
+import { parseSettingsResponse } from "../lib/domain/mcp/connections.ts";
+
+test("parseSettingsResponse rejects payloads that are not the expected shape instead of crashing the page", () => {
+  for (const raw of [null, undefined, "", 5, [], {}, { serverUrl: "x" }, { connections: "nope" }, { connections: {} }]) {
+    assert.equal(parseSettingsResponse(raw), null, JSON.stringify(raw));
+  }
+});
+
+test("parseSettingsResponse keeps valid connections and drops invalid ones", () => {
+  const out = parseSettingsResponse({
+    serverUrl: "https://app.example.com/api/mcp",
+    connections: [
+      { clientId: "a", clientName: "Claude", level: "write", connectedAt: "2026-12-26T00:00:00Z" },
+      { clientId: "", clientName: "x", level: "write", connectedAt: "t" },
+      { clientId: "b", clientName: 5, level: "read", connectedAt: "t" },
+      { clientId: "c", clientName: "x", level: "admin", connectedAt: "t" },
+      { clientId: "d", clientName: "x", level: "read" },
+      null,
+    ],
+  });
+  assert.deepEqual(out, {
+    serverUrl: "https://app.example.com/api/mcp",
+    connections: [
+      { clientId: "a", clientName: "Claude", level: "write", connectedAt: "2026-12-26T00:00:00Z" },
+      { clientId: "b", clientName: null, level: "read", connectedAt: "t" },
+    ],
+  });
+});
+
+test("parseSettingsResponse: a missing or empty serverUrl becomes null", () => {
+  assert.equal(parseSettingsResponse({ connections: [] })?.serverUrl, null);
+  assert.equal(parseSettingsResponse({ serverUrl: "", connections: [] })?.serverUrl, null);
+});
