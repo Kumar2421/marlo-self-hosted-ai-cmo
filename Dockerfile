@@ -1,7 +1,7 @@
 # Marlo self-host image (SQLite mode, no Supabase). Build:  docker build -t marlo .
 # Run:  docker compose up -d   (see docker-compose.yml and docs/self-hosting.md)
 
-FROM node:24-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 # better-sqlite3 13 compiles from source during npm ci (node-gyp rebuild), so it needs a toolchain.
 RUN apt-get update \
@@ -20,7 +20,7 @@ ENV NEXT_PUBLIC_SELF_HOST=true \
     MARLO_STANDALONE=1
 RUN npm run build
 
-FROM node:24-bookworm-slim AS run
+FROM node:26-bookworm-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_PUBLIC_SELF_HOST=true \
