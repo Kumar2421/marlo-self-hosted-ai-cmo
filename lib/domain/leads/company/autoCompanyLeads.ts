@@ -13,6 +13,15 @@ export function usesCompanySearch(profile: Pick<LeadProfile, "roles" | "industri
   return profile.roles.length === 0 && profile.industries.length > 0;
 }
 
+/**
+ * True when a profile names both a job title and company types. The free runs try the company search first for it,
+ * because a LinkedIn person page never shows an email, so a people-only run leaves nobody to email. People are the
+ * fallback when no reachable company turns up.
+ */
+export function triesCompaniesFirst(profile: Pick<LeadProfile, "roles" | "industries">): boolean {
+  return profile.roles.length > 0 && profile.industries.length > 0;
+}
+
 export type AutoCompanyReason = "none_found" | "all_duplicates" | "save_failed";
 
 export type AutoCompanyResult = {

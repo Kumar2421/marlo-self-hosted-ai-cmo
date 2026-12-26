@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runAutoCompanyLeads, usesCompanySearch } from "../lib/domain/leads/company/autoCompanyLeads.ts";
+import { runAutoCompanyLeads, triesCompaniesFirst, usesCompanySearch } from "../lib/domain/leads/company/autoCompanyLeads.ts";
 
 const profile = { industries: ["dental clinics"], locations: ["Chennai"], exclude: [] as string[] };
 const enriched = (over: Record<string, unknown> = {}) => ({ status: "ok" as const, emails: [], whatsapp: null, contactUrl: null, description: null, ...over });
@@ -75,4 +75,11 @@ test("a save failure is reported and nothing is counted as added", async () => {
 test("the run target describes the company search so logs and the cron summary stay readable", async () => {
   const res = await runAutoCompanyLeads(ports([], () => enriched()).ports, { profile, limit: 5 });
   assert.deepEqual(res.target, { role: "", industry: "dental clinics", location: "Chennai", source: "lead-profile-companies" });
+});
+
+test("a profile with both a job title and company types tries companies first; the others keep their search", () => {
+  assert.equal(triesCompaniesFirst({ roles: ["Owner"], industries: ["businesses"] }), true);
+  assert.equal(triesCompaniesFirst({ roles: [], industries: ["dental clinics"] }), false);
+  assert.equal(triesCompaniesFirst({ roles: ["Founder"], industries: [] }), false);
+  assert.equal(triesCompaniesFirst({ roles: [], industries: [] }), false);
 });
