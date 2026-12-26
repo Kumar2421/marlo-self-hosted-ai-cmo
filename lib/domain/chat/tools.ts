@@ -44,8 +44,11 @@ export type GeoStatus = {
 export type AuditSummary = {
   url: string;
   checkedAt: string;
+  /** Page checks plus Lighthouse problems. */
   errors: number;
   warnings: number;
+  /** How many of errors and warnings came from Lighthouse (speed, accessibility). */
+  lighthouseProblems?: number;
   indexable: boolean;
   /** Top issues, errors first. */
   topIssues: Array<{ label: string; level: "Warning" | "Error" }>;
@@ -211,8 +214,23 @@ function oppRow(o: SearchOpportunity) {
   };
 }
 
-function findingRow(f: Finding, rank?: number | null, issue?: string | null) {
-  return { ...(rank ? { rank, issue } : {}), id: f.id, severity: f.severity, status: f.status, category: f.category, url: f.url, summary: f.recommendation.slice(0, 160), lastSeen: f.lastSeen };
+/** What each status means. "fixed" only says the owner marked it done; Marlo has not re-checked it yet. */
+const STATUS_MEANING = "new/acknowledged/fixing = still open. fixed = the owner marked it done and Marlo has NOT re-checked it yet. verified = Marlo re-checked the page and the problem is gone. failed = the re-check still found it.";
+
+/** The finding's own title: the label the audit recorded. It is page text, so pack() treats it as untrusted. */
+function findingTitle(f: Finding): string | undefined {
+  const label = f.evidence?.label;
+  return typeof label === "string" && label.trim() ? label.replace(/`/g, "").trim().slice(0, 140) : undefined;
+}
+
+function findingRow(f: Finding, recs: ChatPorts["recommendationsFor"], rank?: number | null, issue?: string | null) {
+  // The stored recommendation can be old, generic wording; the live one is chosen by what the finding is.
+  const live = recs(f)[0]?.summary;
+  const title = findingTitle(f);
+  return {
+    ...(rank ? { rank, issue } : {}), id: f.id, ...(title ? { title } : {}), severity: f.severity, status: f.status,
+    verified: f.status === "verified", category: f.category, url: f.url, summary: (live ?? f.recommendation).slice(0, 160), lastSeen: f.lastSeen,
+  };
 }
 
 function outcomeRow(a: ActionWithOutcomeLite) {
@@ -295,12 +313,20 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
         const rows = ranked.map((r) => r.finding);
         const byStatus: Record<string, number> = {};
         for (const f of all) byStatus[f.status] = (byStatus[f.status] ?? 0) + 1;
-        return pack({ asOf: ports.now().toISOString().slice(0, 10), totalFindings: all.length, byStatus, shown: Math.min(rows.length, limit), order: "Findings are listed in priority order (rank 1 = fix first), the same order as the dashboard's Fix-first list. Keep this order.", findings: ranked.slice(0, limit).map((r) => findingRow(r.finding, r.rank, r.issue)) });
+        return pack({ asOf: ports.now().toISOString().slice(0, 10), totalFindings: all.length, byStatus, shown: Math.min(rows.length, limit), order: "Findings are listed in priority order (rank 1 = fix first), the same order as the dashboard's Fix-first list. Keep this order.", statusMeaning: STATUS_MEANING, findings: ranked.slice(0, limit).map((r) => findingRow(r.finding, ports.recommendationsFor, r.rank, r.issue)) });
       }
       case "get_audit_summary": {
         const a = await ports.getAuditSummary();
         if (!a) return { ok: true, content: JSON.stringify({ available: false, neverAudited: true, what: "site audit", note: "No SEO audit has been run for this project yet. Tell the user to run one; do not guess what is wrong with the site." }) };
-        return pack({ ...a, ...aged(a.checkedAt, ports.now(), STALE_AFTER_DAYS.audit, "audit", "The site may have changed since; run a new audit before relying on it."), topIssues: a.topIssues.slice(0, MAX_ROWS) });
+        // The weekly monitor re-checks pages without replacing this stored audit, so say when findings were last confirmed.
+        const seen = (await ports.listFindings()).map((f) => f.lastSeen).filter(Boolean).sort();
+        const lastChecked = seen.length ? seen[seen.length - 1] : null;
+        return pack({
+          ...a, ...aged(a.checkedAt, ports.now(), STALE_AFTER_DAYS.audit, "audit", "The site may have changed since; run a new audit before relying on it."),
+          ...(lastChecked ? { findingsLastConfirmed: lastChecked } : {}),
+          note: "errors and warnings count page checks plus Lighthouse problems (lighthouseProblems). list_findings has each one with its fix.",
+          topIssues: a.topIssues.slice(0, MAX_ROWS),
+        });
       }
       case "list_competitors": {
         const urls = await ports.listCompetitors();
@@ -313,7 +339,7 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
         if (!f) return { ok: false, content: "No finding with that id in this project." };
         const actions = await ports.listActionsWithOutcomes(f.id);
         return pack({
-          ...findingRow(f), firstSeen: f.firstSeen, resolvedAt: f.resolvedAt, entity: `${f.entityType}:${f.entityId}`,
+          ...findingRow(f, ports.recommendationsFor), statusMeaning: STATUS_MEANING, firstSeen: f.firstSeen, resolvedAt: f.resolvedAt, entity: `${f.entityType}:${f.entityId}`,
           evidence: sanitize(f.evidence),
           recommendations: ports.recommendationsFor(f).slice(0, 4).map((r) => ({ title: r.title, summary: r.summary.slice(0, 240), priority: r.priority })),
           actions: actions.slice(0, 5).map(outcomeRow),
@@ -327,15 +353,23 @@ export async function runTool(ports: ChatPorts, name: string, rawArgs: unknown =
           const k = a.outcome?.status ?? a.status;
           counts[k] = (counts[k] ?? 0) + 1;
         }
-        return pack({ asOf: ports.now().toISOString().slice(0, 10), totalActions: actions.length, counts, actions: actions.slice(0, MAX_ROWS).map(outcomeRow) });
+        const titles = new Map((await ports.listFindings()).map((f) => [f.id, findingTitle(f)]));
+        return pack({
+          asOf: ports.now().toISOString().slice(0, 10), totalActions: actions.length, counts,
+          note: "An action's title is what was proposed when it was created. finding says what it is attached to. completed means the owner did it, not that Marlo confirmed it worked; only an outcome does.",
+          actions: actions.slice(0, MAX_ROWS).map((a) => ({ ...outcomeRow(a), finding: titles.get(a.findingId) ?? null })),
+        });
       }
       case "list_leads": {
         const s = await ports.getLeadSummary(limit);
         if (s.total === 0) return noData("leads", "No leads yet for this project.");
+        const recent = s.recent.slice(0, limit);
         return pack({
           ...s,
           ...(s.truncated ? { totalDisplay: `${s.total}+`, note: "Counts cover only the most recent leads scanned; the real totals are higher." } : {}),
-          recent: s.recent.slice(0, limit),
+          shown: recent.length,
+          ...(s.total > recent.length ? { moreNotShown: s.total - recent.length, listNote: `Only the ${recent.length} newest leads are listed; the counts cover all ${s.total}.` } : {}),
+          recent,
         });
       }
       case "get_geo_status": {

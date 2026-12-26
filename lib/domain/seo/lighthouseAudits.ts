@@ -545,9 +545,27 @@ export function isLighthouseCategory(value: unknown): value is LighthouseCategor
   return typeof value === "string" && (LIGHTHOUSE_CATEGORIES as readonly string[]).includes(value);
 }
 
+/**
+ * Newer Lighthouse versions report some audits under an "-insight" id. Each one here covers the same problem as
+ * an older audit, so it gets that audit's guide instead of the generic wording. Only exact matches are listed.
+ */
+const INSIGHT_ALIASES: Record<string, string> = {
+  "render-blocking-insight": "render-blocking-resources",
+  "legacy-javascript-insight": "legacy-javascript",
+  "duplicated-javascript-insight": "duplicated-javascript",
+  "network-dependency-tree-insight": "critical-request-chains",
+  "dom-size-insight": "dom-size",
+  "font-display-insight": "font-display",
+  "third-parties-insight": "third-party-summary",
+  "lcp-discovery-insight": "prioritize-lcp-image",
+  "document-latency-insight": "server-response-time",
+  "image-delivery-insight": "uses-optimized-images",
+  "cache-insight": "uses-long-cache-ttl",
+};
+
 /** The step-by-step guide for a known Lighthouse audit, or null (an unknown audit gets neutral wording, never a guess). */
 export function lighthouseGuide(auditId: string): LighthouseGuide | null {
-  return GUIDES[auditId] ?? null;
+  return GUIDES[auditId] ?? GUIDES[INSIGHT_ALIASES[auditId] ?? ""] ?? null;
 }
 
 /** The Lighthouse category of a finding: what the audit recorded, else our table, else null (unknown). */

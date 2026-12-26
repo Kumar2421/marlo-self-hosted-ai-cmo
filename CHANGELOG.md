@@ -2,6 +2,20 @@
 
 The latest release is [v1.1.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.1.0) (2026-12-26); the first was [v1.0.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.0.0) (2026-10-28). Earlier work is grouped by theme below. `main` is deployed to [app.marlo.mlforge.in](https://app.marlo.mlforge.in). This file groups merged pull requests by theme. PR numbers link to `github.com/Kumar2421/marlo-self-hosted-ai-cmo`.
 
+## Unreleased
+
+### Honest assistant answers
+
+- The audit summary now counts Lighthouse problems, so it no longer says "0 errors" while the findings list shows critical ones. It also says when findings were last confirmed by the weekly check.
+- Findings carry their own title and current fix text instead of old generic wording. `fixed` is explained as "marked done, not re-checked yet"; only `verified` means Marlo re-checked it.
+- Actions show which finding they belong to, and say that `completed` is not proof.
+- Newer Lighthouse "insight" audits (render-blocking requests, legacy JavaScript, network dependency tree and others) use the existing step-by-step guides. A check without a guide names itself in its text.
+- `list_leads` says how many leads are not listed. `list_projects` flags two projects for the same site.
+
+### Leads
+
+- Company names that are cut off ("Royal Care ..."), a bare legal suffix ("LLC") or a job title ("Customer Advocate") are no longer saved as companies, and a scraped profile blob is no longer saved as a job title.
+
 ## v1.1.0: 2026-12-26 (#239 to #265)
 
 Leads you can actually reach, shareable free audits, a hosted MCP server for AI assistants, and more honest assistant answers.

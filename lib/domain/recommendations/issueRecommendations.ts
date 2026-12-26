@@ -256,9 +256,9 @@ function lighthouseEntry(finding: CatalogFinding): StaticEntry {
   return {
     type: "lighthouse_issue",
     title: mode === "opportunity" ? "Improve this speed opportunity" : "Address this Lighthouse check",
-    summary: displayValue
+    summary: `${reported ? `The check is "${reported}". ` : ""}${displayValue
       ? `${displayValue}. Lighthouse measured this on the ${device} version of your page.`
-      : `Lighthouse measured a ${kindOfIssue}issue on the ${device} version of your page.`,
+      : `Lighthouse measured a ${kindOfIssue}issue on the ${device} version of your page.`}`,
     priority,
     kind: "manual",
     action: "Open the audit details, make the smallest change that addresses it, then re-run the SEO audit to confirm the score improves.",
