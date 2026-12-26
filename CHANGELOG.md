@@ -1,6 +1,44 @@
 # Changelog
 
-The first published release is [v1.0.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.0.0) (2026-10-28); earlier work is grouped by theme below. `main` is deployed to [app.marlo.mlforge.in](https://app.marlo.mlforge.in). This file groups merged pull requests by theme. PR numbers link to `github.com/Kumar2421/marlo-self-hosted-ai-cmo`.
+The latest release is [v1.1.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.1.0) (2026-12-26); the first was [v1.0.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.0.0) (2026-10-28). Earlier work is grouped by theme below. `main` is deployed to [app.marlo.mlforge.in](https://app.marlo.mlforge.in). This file groups merged pull requests by theme. PR numbers link to `github.com/Kumar2421/marlo-self-hosted-ai-cmo`.
+
+## v1.1.0: 2026-12-26 (#239 to #265)
+
+Leads you can actually reach, shareable free audits, a hosted MCP server for AI assistants, and more honest assistant answers.
+
+### Leads
+
+- Qualified leads: no guessed emails, a stated reason each lead fits, and a Qualified tab ([#242](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/242)). Brand names, blog posts, directories, marketplaces and large vendors are filtered out ([#256](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/256)).
+- The Offer Model reads your site for who buys and pre-fills the lead profile with evidence ([#241](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/241)).
+- Find companies on the web and keep only the ones you can reach ([#243](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/243)), with buying signals taken from the company's own site, ranked first and used as the opener ([#250](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/250)).
+- Reach a lead on WhatsApp, LinkedIn or email ([#244](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/244)). Outreach progress shows in the top bar, and you can mark a lead as replied ([#246](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/246)).
+- Find requests: public posts where someone asks for what you sell ([#251](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/251)), and a Reddit Replies tab with a reply ready to post ([#252](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/252)).
+- The free daily leads use the company search when the profile has no job title ([#247](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/247)), and now also try companies first when the profile has both a job title and company types, because a LinkedIn page never shows an email ([#262](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/262)).
+- A clear next step for a first-time user ([#249](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/249)), better company leads from a real-world run, and layout fixes ([#245](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/245)).
+
+### Free audit and sharing
+
+- Shareable audit reports with a score, a saved result link, a link preview, and owner removal ([#253](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/253)).
+- A bare domain from a link or the box runs the audit, and junk input is explained ([#257](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/257)). People arriving from the free audit skip unrelated onboarding questions ([#254](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/254)).
+- The result can show businesses that may need what the site sells (off by default) ([#255](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/255)) and sample X and LinkedIn posts (owner-only, off by default) ([#260](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/260)).
+- Freelancer and agency framing, with WhatsApp and email links to send the report ([#258](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/258)). Social previews use the real X and LinkedIn limits ([#259](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/259)).
+
+### MCP server for AI assistants
+
+- A hosted MCP server at `/api/mcp` with OAuth sign-in, a consent screen, read tools over your findings, search data, GEO status and leads, and a Settings card to list, change and revoke connections ([#261](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/261)). See [docs/mcp.md](docs/mcp.md).
+- A `run_seo_audit` tool that audits the project's own site with the same credits and limits as the dashboard ([#265](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/265)).
+
+### Honest assistant answers
+
+- Search data captured for a different site is refused instead of shown under the wrong project, and capture no longer stores it ([#264](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/264)).
+- Search, opportunity, audit and GEO answers carry `ageDays` and `stale`, so old data is not presented as current ([#264](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/264)).
+- GEO status reads the run history, so it no longer says "never run" when runs exist ([#264](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/264)).
+
+### Platform and docs
+
+- Next.js upgraded from 16.4.2 to 16.4.6, which clears seven moderate advisories ([#263](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/263)).
+- The Docker build compiles SQLite against the Node headers already in the image ([#240](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/240)).
+- Contributing guide, code of conduct, issue forms, a pull request template and Dependabot added, and the security policy updated.
 
 ## Beta hardening phase: 2026-10-14 to 2026-10-22 (#116 to #180)
 

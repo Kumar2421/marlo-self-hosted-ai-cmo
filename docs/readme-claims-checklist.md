@@ -102,3 +102,19 @@ Each factual claim in [README.md](../README.md) mapped to the file or PR on `mai
 | Some a11y/visual e2e specs red | **Owner-reported; not run in this session.** `e2e/README.md` documents `test.fixme` gaps and that visual baselines are Windows-only; `.github/workflows/e2e.yml` is manual |
 | CI: lint changed files, `npm test` (+ zero-tests guard), build; full lint informational; `pr-base-guard` | `.github/workflows/ci.yml` |
 | Test commands | `package.json` scripts, `e2e/README.md` |
+
+## Added for v1.1.0
+
+| Claim | Proof |
+|---|---|
+| Release badge and v1.1.0 | GitHub release `v1.1.0` (created after this checklist's PR merges); `CHANGELOG.md` |
+| Node 24.12 badge | `package.json` `engines` |
+| Hosted MCP server at `/api/mcp`, OAuth, hosted only | `app/api/mcp/route.ts`, `lib/domain/mcp/authenticate.ts`, `lib/domain/mcp/tokenVerifier.ts`; #261 |
+| Ten read tools | `lib/domain/mcp/levels.ts` (`TOOL_LEVELS`), `lib/domain/mcp/server.ts` (`MCP_TOOLS`) |
+| `run_seo_audit`, 5 credits, 5 per hour, own site only | `lib/domain/mcp/auditTool.ts`, `app/api/mcp/route.ts` (`auditLimiter`), `credit_costs.seo_audit = 5` |
+| Levels changeable and revocable in Settings; revoke also revokes the sign-in grant | `app/settings/integrations/page.tsx`, `components/settings/McpConnectionsCard.tsx`, `lib/domain/mcp/connectionRoutes.ts` |
+| Answers carry `ageDays` and `stale` | `lib/domain/chat/freshness.ts`, `lib/domain/chat/tools.ts`; #264 |
+| Qualified lead rule, guessed emails off by default | `lib/domain/leads/qualify.ts`, `lib/domain/leads/guessPolicy.ts` (`MARLO_GUESS_EMAILS`); #242 |
+| Company search reads each company's own site; job title plus company types tries companies first | `lib/domain/leads/company/companyLeads.ts`, `lib/domain/leads/company/autoCompanyLeads.ts` (`triesCompaniesFirst`); #243, #262 |
+| Outreach: unsubscribe link, 30-day repeat rule, daily cap | `lib/domain/leads/outreachContract.ts` (`OUTREACH_REPEAT_DAYS`, `OUTREACH_DAILY_CAP`), `lib/domain/leads/outreachSend.ts` |
+| Contributing guide, code of conduct, issue forms, PR template | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/`, `.github/pull_request_template.md` |

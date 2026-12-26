@@ -13,6 +13,7 @@ Start with the [project README](../README.md). This page maps every doc in the r
 | [environment.md](environment.md) | Every environment variable, what it enables, what happens without it |
 | [google-cloud-setup.md](google-cloud-setup.md) | Google OAuth client, APIs to enable, consent screen |
 | [plans-and-pricing.md](plans-and-pricing.md) | Free / Lite / Pro matrix from `planMatrix.ts`, limits, the enforcement flag |
+| [mcp.md](mcp.md) | Hosted MCP server: connect Claude or ChatGPT to your account, tools, permission levels |
 | [FAQ.md](FAQ.md) | Common questions |
 
 ## How it works
@@ -42,6 +43,8 @@ Start with the [project README](../README.md). This page maps every doc in the r
 |---|---|
 | [../CHANGELOG.md](../CHANGELOG.md) | Changes by theme, with PR links |
 | [../SECURITY.md](../SECURITY.md) | How to report a vulnerability |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to set up, check a change and open a pull request |
+| [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Community standards |
 | [../e2e/README.md](../e2e/README.md) | Playwright suites: layout, accessibility, vitals, visual |
 | [../LICENSE](../LICENSE) | AGPL-3.0 |
 | [readme-claims-checklist.md](readme-claims-checklist.md) | Each README claim mapped to the code or PR that proves it |

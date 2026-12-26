@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Marlo is wrong, broken or misleading
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems: do not file them here.** Use [private vulnerability reporting](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/security/advisories/new).
+        Never paste API keys, tokens or other people's data.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Hosted app (app.marlo.mlforge.in)
+        - Self-host (npm run dev / npm start)
+        - Docker
+        - MCP server (hosted /api/mcp or marlo-mcp)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Leads tab
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: Release tag, or `git rev-parse --short HEAD` for self-host.
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Browser and OS for UI issues. Node version for self-host. Remove anything private.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or console output
+      render: shell
