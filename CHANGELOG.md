@@ -2,7 +2,7 @@
 
 The latest release is [v1.1.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.1.0) (2026-12-26); the first was [v1.0.0](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/releases/tag/v1.0.0) (2026-10-28). Earlier work is grouped by theme below. `main` is deployed to [app.marlo.mlforge.in](https://app.marlo.mlforge.in). This file groups merged pull requests by theme. PR numbers link to `github.com/Kumar2421/marlo-self-hosted-ai-cmo`.
 
-## v1.1.0: 2026-12-26 (#239 to #264)
+## v1.1.0: 2026-12-26 (#239 to #265)
 
 Leads you can actually reach, shareable free audits, a hosted MCP server for AI assistants, and more honest assistant answers.
 
@@ -26,7 +26,7 @@ Leads you can actually reach, shareable free audits, a hosted MCP server for AI 
 ### MCP server for AI assistants
 
 - A hosted MCP server at `/api/mcp` with OAuth sign-in, a consent screen, read tools over your findings, search data, GEO status and leads, and a Settings card to list, change and revoke connections ([#261](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/261)). See [docs/mcp.md](docs/mcp.md).
-- A `run_seo_audit` tool that audits the project's own site with the same credits and limits as the dashboard.
+- A `run_seo_audit` tool that audits the project's own site with the same credits and limits as the dashboard ([#265](https://github.com/Kumar2421/marlo-self-hosted-ai-cmo/pull/265)).
 
 ### Honest assistant answers
 
